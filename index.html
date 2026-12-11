@@ -1,0 +1,780 @@
+<!doctype html>
+<html lang="es-AR" class="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Flame Car Detailing | Estética, Polarizados y Sacabollos</title>
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Flame Detailing" />
+    <meta name="theme-color" content="#121212" />
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/lucide@0.469.0/dist/umd/lucide.min.js"></script>
+    <style>
+      body { font-family: system-ui, -apple-system, sans-serif; background: #121212; color: #f4f4f5; }
+      @media print {
+        @page { margin: 12mm; size: A4; }
+        body { background: #fff !important; color: #111827 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+        .no-print { display: none !important; }
+        .print-doc { background: #fff !important; color: #111827 !important; border: none !important; box-shadow: none !important; padding: 0 !important; }
+      }
+    </style>
+  </head>
+  <body class="bg-[#121212] text-zinc-100 antialiased">
+    <div id="root"></div>
+    <script type="text/babel">
+      const { useState, useEffect, useRef } = React;
+
+      function Icon({ name, className = 'w-5 h-5' }) {
+        const ref = useRef(null);
+        useEffect(() => {
+          if (!ref.current || !window.lucide) return;
+          ref.current.innerHTML = `<i data-lucide="${name}" class="${className}"></i>`;
+          window.lucide.createIcons();
+        }, [name, className]);
+        return <span ref={ref} className="inline-flex items-center justify-center shrink-0 pointer-events-none" />;
+      }
+
+      const WORKSHOP = { nombre: 'Flame Car Detailing', tel: '2664685216', rubro: 'Estética Automotriz, Polarizados y Sacabollos' };
+      const KEY = 'flame_car_detailing_v1';
+      const STAGES = ['Recepcionado', 'Lavado / Descontaminado', 'Pulido / Polarizado / Sacabollos', 'Sellado / Terminación', 'Listo para entregar'];
+      const BADGE = { 'Recepcionado': 'En espera', 'Lavado / Descontaminado': 'En proceso', 'Pulido / Polarizado': 'En proceso', 'Pulido / Polarizado / Sacabollos': 'En proceso', 'Sellado / Terminación': 'En proceso', 'Listo para entregar': 'Listo para retirar' };
+      const DIAS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
+      const TAMANOS = ['Auto', 'SUV', 'Pick-up'];
+      const ZONAS = ['Capot', 'Techo', 'Baúl', 'Lat. Izq.', 'Lat. Der.', 'Guardab.', 'Parag. Del.', 'Parag. Tras.'];
+      const PAGOS = ['Efectivo', 'Transferencia', 'Tarjeta'];
+
+      const uid = (p = 'id') => `${p}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+      const ars = (n) => new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS', maximumFractionDigits: 0 }).format(Number(n) || 0);
+      const hoyStr = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      const addDays = (s, n) => { const [y, m, d] = s.split('-').map(Number); const dt = new Date(y, m - 1, d); dt.setDate(dt.getDate() + n); return hoyStr(dt); };
+      const fmtD = (s) => (s ? s.split('-').reverse().join('/') : '-');
+      const pat = (s = '') => s.toUpperCase().replace(/[^A-Z0-9\s]/g, '').trim();
+      const weekMon = (d = new Date()) => { const dt = new Date(d.getFullYear(), d.getMonth(), d.getDate()); const day = dt.getDay(); dt.setDate(dt.getDate() + (day === 0 ? -6 : 1 - day)); return dt; };
+
+      const precioPorTam = (s, tam = 'Auto') => {
+        if (!s) return 0;
+        const base = Number(s.precio) || 0;
+        if (tam === 'SUV') return Number(s.precioSuv) || Math.round((base * 1.2) / 500) * 500;
+        if (tam === 'Pick-up') return Number(s.precioPickup) || Math.round((base * 1.35) / 500) * 500;
+        return base;
+      };
+
+      const waUrl = (tel = '', msg = '') => {
+        let d = tel.replace(/\D/g, '');
+        if (!d) return '#';
+        if (d.startsWith('0')) d = d.slice(1);
+        if (!d.startsWith('54')) d = `549${d}`;
+        else if (!d.startsWith('549')) d = `549${d.slice(2)}`;
+        return `https://wa.me/${d}?text=${encodeURIComponent(msg)}`;
+      };
+
+      const turnoWa = (t) => `¡Hola ${t.clienteNombre}! Te escribimos de *${WORKSHOP.nombre}* 🔥🚗\n\nTe recordamos tu turno:\n📅 *Fecha:* ${fmtD(t.fecha)}\n⏰ *Hora:* ${t.hora} hs\n🚘 *Auto:* ${t.vehiculoModelo} (${t.patente})\n✨ *Servicio:* ${t.servicio}${Number(t.senia) > 0 ? `\n💰 *Seña:* ${ars(t.senia)}` : ''}\n\n¡Te esperamos! Tel: ${WORKSHOP.tel}`;
+
+      function seed() {
+        const hoy = hoyStr(), man = addDays(hoy, 1), h10 = addDays(hoy, -10), h45 = addDays(hoy, -45), h120 = addDays(hoy, -120);
+        return {
+          servicios: [
+            { id: 's1', nombre: 'Lavado Detallado', cat: 'Lavado', precio: 38000, precioSuv: 45000, precioPickup: 52000, desc: 'Shampoo pH neutro, descontaminado de llantas y cera rápida.' },
+            { id: 's2', nombre: 'Tratamiento Acrílico', cat: 'Pintura', precio: 165000, precioSuv: 195000, precioPickup: 220000, desc: 'Descontaminado clay bar, pulido 1/2 pasos y sellador acrílico.' },
+            { id: 's3', nombre: 'Tratamiento Cerámico 9H', cat: 'Protección', precio: 290000, precioSuv: 340000, precioPickup: 390000, desc: 'Corrección de barniz + recubrimiento cerámico hidrofóbico 9H.' },
+            { id: 's4', nombre: 'Polarizado Tonalizado', cat: 'Polarizados', precio: 85000, precioSuv: 100000, precioPickup: 115000, desc: 'Lámina control solar filtro UV 99% (5%, 20% o 35%).' },
+            { id: 's5', nombre: 'Polarizado Antivandálico', cat: 'Polarizados', precio: 155000, precioSuv: 185000, precioPickup: 210000, desc: 'Lámina de seguridad 4 micrones + control solar.' },
+            { id: 's6', nombre: 'Limpieza de Interior', cat: 'Interior', precio: 78000, precioSuv: 92000, precioPickup: 105000, desc: 'Inyección/extracción en tapizados, plásticos y ozono.' },
+            { id: 's7', nombre: 'Sacabollos (Por Bollo / Golpe)', cat: 'Sacabollos', precio: 55000, precioSuv: 65000, precioPickup: 75000, desc: 'Desabollado artesanal sin pintar (PDR). Conserva la pintura original.' },
+            { id: 's8', nombre: 'Sacabollos Granizo (Por Paño)', cat: 'Sacabollos', precio: 140000, precioSuv: 170000, precioPickup: 195000, desc: 'Reparación integral de paño afectado por granizo sin masilla ni pintura.' },
+          ],
+          clientes: [
+            { id: 'c1', nombre: 'Martín Echeverría', tel: '2664512890', autos: [{ id: 'v1', modelo: 'Volkswagen Vento GLI', patente: 'AF 482 KL', hist: [{ id: 'h1', fecha: h120, srv: 'Tratamiento Cerámico 9H', monto: 260000, pago: 'Transferencia', obs: 'Cerámico en carrocería y llantas.' }, { id: 'h2', fecha: h10, srv: 'Lavado Detallado', monto: 38000, pago: 'Efectivo', obs: 'Mantenimiento tratamiento cerámico.' }] }] },
+            { id: 'c2', nombre: 'Luciana Sosa', tel: '2664398741', autos: [{ id: 'v2', modelo: 'Toyota Corolla Cross', patente: 'AG 195 MP', hist: [{ id: 'h3', fecha: h45, srv: 'Polarizado Antivandálico', monto: 175000, pago: 'Transferencia', obs: 'Tono 20% laterales y luneta.' }] }] },
+            { id: 'c3', nombre: 'Federico Gómez', tel: '2664771204', autos: [{ id: 'v3', modelo: 'Ford Ranger V6', patente: 'AF 903 RT', hist: [{ id: 'h4', fecha: h10, srv: 'Sacabollos (Por Bollo / Golpe)', monto: 75000, pago: 'Efectivo', obs: '2 bollos en puerta trasera sin dañar barniz.' }] }] },
+          ],
+          turnos: [
+            { id: 't1', clienteNombre: 'Luciana Sosa', telefono: '2664398741', vehiculoModelo: 'Toyota Corolla Cross', patente: 'AG 195 MP', servicio: 'Lavado Detallado', tamano: 'SUV', fecha: man, hora: '09:30', senia: 15000, estado: 'Confirmado' },
+            { id: 't2', clienteNombre: 'Nicolás Quiroga', telefono: '2664882311', vehiculoModelo: 'Peugeot 208 GT', patente: 'AD 640 ZN', servicio: 'Sacabollos (Por Bollo / Golpe)', tamano: 'Auto', fecha: man, hora: '14:30', senia: 20000, estado: 'Pendiente' },
+          ],
+          recepciones: [
+            { id: 'r1', cliente: 'Federico Gómez', tel: '2664771204', modelo: 'Ford Ranger V6', patente: 'AF 903 RT', srv: 'Tratamiento Acrílico', tamano: 'Pick-up', precio: 220000, senia: 50000, fecha: hoy, hora: '08:45', etapa: 'Pulido / Polarizado / Sacabollos', chk: { rayones: true, detRay: 'Portón trasero', bollos: false, detBol: '', llantas: 'Óptimas', comb: '3/4', zonas: ['Parag. Tras.'] }, obs: 'Retira 18:30 hs.' },
+            { id: 'r2', cliente: 'Sofía Méndez', tel: '2664619022', modelo: 'Chevrolet Cruze', patente: 'AE 712 BX', srv: 'Polarizado Antivandálico', tamano: 'Auto', precio: 155000, senia: 0, fecha: hoy, hora: '10:15', etapa: 'Listo para entregar', chk: { rayones: false, detRay: '', bollos: true, detBol: 'Bollo leve puerta tras. der.', llantas: 'Marcas leves', comb: '1/2', zonas: ['Lat. Der.'] }, obs: 'No bajar vidrios 48 hs.' },
+          ],
+          presupuestos: [],
+          stock: [
+            { id: 'k1', nombre: 'Pad Pulido Corte Heavy 5"', cat: 'Pads', u: 'unid.', cant: 3, min: 4 },
+            { id: 'k2', nombre: 'Compuesto Corte Pesado 1L', cat: 'Compuestos', u: 'botellas', cant: 5, min: 2 },
+            { id: 'k3', nombre: 'Sellador Cerámico 9H 50ml', cat: 'Cerámicos', u: 'frascos', cant: 2, min: 3 },
+            { id: 'k4', nombre: 'Rollo Polarizado Tonalizado 20%', cat: 'Polarizados', u: 'metros', cant: 18, min: 10 },
+            { id: 'k5', nombre: 'Rollo Antivandálico 4 Mil', cat: 'Polarizados', u: 'metros', cant: 7, min: 8 },
+            { id: 'k6', nombre: 'Microfibras 40x40 500 GSM', cat: 'Microfibras', u: 'unid.', cant: 24, min: 12 },
+            { id: 'k7', nombre: 'Barras Pegamento PDR Sacabollos', cat: 'Sacabollos', u: 'unid.', cant: 12, min: 5 },
+          ]
+        };
+      }
+
+      function Dashboard({ data, onNav }) {
+        const now = new Date();
+        const isMes = (s) => { if (!s) return false; const [y, m] = s.split('-').map(Number); return y === now.getFullYear() && m - 1 === now.getMonth(); };
+        let cobros = 0, entregados = 0;
+        data.clientes.forEach((c) => (c.autos || []).forEach((v) => (v.hist || []).forEach((h) => { if (isMes(h.fecha)) { cobros += Number(h.monto) || 0; entregados++; } })));
+        const seniasTurnos = data.turnos.filter((t) => isMes(t.fecha)).reduce((a, t) => a + (Number(t.senia) || 0), 0);
+        const seniasTaller = data.recepciones.filter((r) => isMes(r.fecha)).reduce((a, r) => a + (Number(r.senia) || 0), 0);
+        const low = data.stock.filter((i) => Number(i.cant) <= Number(i.min));
+        const bCls = (st) => st === 'En espera' ? 'bg-amber-500/15 text-amber-400 border-amber-500/30' : st === 'Listo para retirar' ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30' : 'bg-[#00B4D8]/15 text-[#00B4D8] border-[#00B4D8]/30';
+
+        return (
+          <div className="space-y-5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div><h1 className="text-2xl font-bold text-white">Panel Principal</h1><p className="text-sm text-zinc-400">Resumen de <span className="text-[#E63946] font-semibold">{WORKSHOP.nombre}</span></p></div>
+              <div className="flex flex-wrap gap-2">
+                <button onClick={() => onNav('recepcion')} className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#E63946] text-white text-sm font-semibold"><Icon name="car" className="w-4 h-4" /> Nuevo Check-in</button>
+                <button onClick={() => onNav('turnos')} className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#1E1E1E] border border-zinc-700 text-sm font-semibold"><Icon name="calendar-clock" className="w-4 h-4 text-[#00B4D8]" /> Agendar Turno</button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
+              <div className="bg-[#1E1E1E] border border-zinc-800 rounded-2xl p-4 sm:p-5">
+                <div className="flex justify-between items-center"><span className="text-[11px] uppercase text-zinc-400">Ingresos Mes</span><Icon name="dollar-sign" className="w-4 h-4 text-emerald-400" /></div>
+                <p className="text-xl sm:text-2xl font-extrabold text-white mt-2">{ars(cobros + seniasTurnos + seniasTaller)}</p>
+                <p className="text-[11px] text-zinc-500 mt-1">Cerrados + señas</p>
+              </div>
+              <div className="bg-[#1E1E1E] border border-zinc-800 rounded-2xl p-4 sm:p-5">
+                <div className="flex justify-between items-center"><span className="text-[11px] uppercase text-zinc-400">Atendidos Mes</span><Icon name="car" className="w-4 h-4 text-[#00B4D8]" /></div>
+                <p className="text-xl sm:text-2xl font-extrabold text-white mt-2">{entregados + data.recepciones.length}</p>
+                <p className="text-[11px] text-zinc-500 mt-1">{entregados} listos + {data.recepciones.length} en taller</p>
+              </div>
+              <div className="bg-[#1E1E1E] border border-zinc-800 rounded-2xl p-4 sm:p-5">
+                <div className="flex justify-between items-center"><span className="text-[11px] uppercase text-zinc-400">En Curso Hoy</span><Icon name="wrench" className="w-4 h-4 text-[#E63946]" /></div>
+                <p className="text-xl sm:text-2xl font-extrabold text-white mt-2">{data.recepciones.filter((r) => r.etapa !== 'Listo para entregar').length}</p>
+                <p className="text-[11px] text-zinc-500 mt-1">{data.recepciones.filter((r) => r.etapa === 'Listo para entregar').length} para retirar</p>
+              </div>
+              <div className="bg-[#1E1E1E] border border-zinc-800 rounded-2xl p-4 sm:p-5">
+                <div className="flex justify-between items-center"><span className="text-[11px] uppercase text-zinc-400">Turnos</span><Icon name="calendar-clock" className="w-4 h-4 text-amber-400" /></div>
+                <p className="text-xl sm:text-2xl font-extrabold text-white mt-2">{data.turnos.length}</p>
+                <p className="text-[11px] text-zinc-500 mt-1">Pendientes</p>
+              </div>
+            </div>
+
+            {low.length > 0 && (
+              <div className="bg-[#E63946]/10 border border-[#E63946]/40 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div className="flex items-center gap-2.5"><Icon name="alert-triangle" className="w-5 h-5 text-[#E63946]" /><p className="text-xs sm:text-sm"><strong>Stock Bajo:</strong> {low.map((i) => i.nombre).join(' • ')}</p></div>
+                <button onClick={() => onNav('stock')} className="px-3 py-1.5 rounded-xl bg-[#E63946] text-xs font-semibold self-start">Ver Stock</button>
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+              <div className="lg:col-span-2 bg-[#1E1E1E] border border-zinc-800 rounded-2xl p-5 space-y-3">
+                <div className="flex justify-between items-center"><h2 className="font-bold text-white">Vehículos en Taller</h2><button onClick={() => onNav('recepcion')} className="text-xs text-[#00B4D8] font-semibold">Ir a Recepción →</button></div>
+                {data.recepciones.length === 0 ? <p className="text-sm text-zinc-500 py-6 text-center">Sin vehículos ingresados.</p> : data.recepciones.map((r) => {
+                  const st = BADGE[r.etapa] || 'En proceso';
+                  return (
+                    <div key={r.id} className="bg-[#121212] border border-zinc-800 rounded-xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                      <div>
+                        <div className="flex items-center gap-2"><span className="font-bold text-white">{r.modelo}</span><span className="px-2 py-0.5 text-xs font-mono bg-zinc-800 rounded">{r.patente}</span></div>
+                        <p className="text-xs text-zinc-400 mt-0.5">{r.cliente} • <span className="text-[#00B4D8]">{r.srv}</span> • {r.etapa}</p>
+                      </div>
+                      <span className={`px-3 py-1 rounded-full text-xs font-semibold border self-start sm:self-center ${bCls(st)}`}>{st}</span>
+                    </div>
+                  );
+                })}
+              </div>
+              <div className="bg-[#1E1E1E] border border-zinc-800 rounded-2xl p-5 space-y-3">
+                <div className="flex justify-between items-center"><h2 className="font-bold text-white">Próximos Turnos</h2><button onClick={() => onNav('turnos')} className="text-xs text-[#00B4D8] font-semibold">Agenda →</button></div>
+                {data.turnos.length === 0 ? <p className="text-sm text-zinc-500 py-6 text-center">Sin turnos.</p> : [...data.turnos].sort((a, b) => `${a.fecha}${a.hora}`.localeCompare(`${b.fecha}${b.hora}`)).slice(0, 4).map((t) => (
+                  <div key={t.id} className="bg-[#121212] border border-zinc-800 rounded-xl p-3 text-xs space-y-0.5">
+                    <div className="flex justify-between text-[#E63946] font-semibold"><span>{fmtD(t.fecha)} • {t.hora} hs</span><span className="text-emerald-400">{t.estado}</span></div>
+                    <p className="font-bold text-white text-sm">{t.vehiculoModelo} ({t.patente})</p>
+                    <p className="text-zinc-400">{t.clienteNombre} — {t.servicio}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        );
+      }
+
+      function Turnos({ turnos, setTurnos, servicios, onIngresar, toast }) {
+        const [vista, setVista] = useState('lista');
+        const [wk, setWk] = useState(() => weekMon(new Date()));
+        const [modal, setModal] = useState(false);
+        const [f, setF] = useState({ clienteNombre: '', telefono: '', vehiculoModelo: '', patente: '', servicio: servicios[0]?.nombre || '', tamano: 'Auto', fecha: hoyStr(), hora: '09:30', senia: '' });
+        const hoy = hoyStr();
+        const open = (fecha = hoy) => { setF({ clienteNombre: '', telefono: '', vehiculoModelo: '', patente: '', servicio: servicios[0]?.nombre || 'Lavado Detallado', tamano: 'Auto', fecha, hora: '09:30', senia: '' }); setModal(true); };
+        const sorted = [...turnos].sort((a, b) => `${a.fecha}${a.hora}`.localeCompare(`${b.fecha}${b.hora}`));
+        const days = Array.from({ length: 7 }, (_, i) => { const d = addDays(hoyStr(wk), i); return { lbl: DIAS[i], d, dm: `${d.split('-')[2]}/${d.split('-')[1]}` }; });
+
+        return (
+          <div className="space-y-5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div><h1 className="text-2xl font-bold text-white">Agenda y Turnos</h1><p className="text-sm text-zinc-400">Lista, semana y recordatorios WhatsApp</p></div>
+              <div className="flex flex-wrap gap-2">
+                <div className="inline-flex rounded-xl bg-[#1E1E1E] border border-zinc-800 p-1">
+                  <button onClick={() => setVista('lista')} className={`px-3 py-1.5 rounded-lg text-xs font-semibold ${vista === 'lista' ? 'bg-[#00B4D8] text-black' : 'text-zinc-400'}`}>Lista</button>
+                  <button onClick={() => setVista('semana')} className={`px-3 py-1.5 rounded-lg text-xs font-semibold ${vista === 'semana' ? 'bg-[#00B4D8] text-black' : 'text-zinc-400'}`}>Semanal</button>
+                </div>
+                <button onClick={() => open(hoy)} className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#E63946] text-white text-sm font-semibold"><Icon name="plus" className="w-4 h-4" /> Nuevo Turno</button>
+              </div>
+            </div>
+
+            {vista === 'lista' ? (
+              <div className="space-y-3">
+                {sorted.length === 0 ? <div className="bg-[#1E1E1E] border border-dashed border-zinc-800 rounded-2xl p-8 text-center text-zinc-400 text-sm">No hay turnos agendados.</div> : sorted.map((t) => (
+                  <div key={t.id} className="bg-[#1E1E1E] border border-zinc-800 rounded-2xl p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                    <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+                      <div className="bg-[#121212] border border-zinc-800 rounded-xl px-4 py-2.5 text-center min-w-[105px]">
+                        <p className="text-xs font-bold text-[#E63946]">{t.fecha === hoy ? 'HOY' : fmtD(t.fecha)}</p>
+                        <p className="text-base font-extrabold text-white">{t.hora} hs</p>
+                      </div>
+                      <div className="space-y-0.5">
+                        <div className="flex items-center gap-2"><h3 className="font-bold text-white">{t.clienteNombre}</h3><button onClick={() => setTurnos((p) => p.map((x) => x.id === t.id ? { ...x, estado: x.estado === 'Confirmado' ? 'Pendiente' : 'Confirmado' } : x))} className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${t.estado === 'Confirmado' ? 'bg-emerald-500/15 text-emerald-400' : 'bg-amber-500/15 text-amber-400'}`}>{t.estado}</button></div>
+                        <p className="text-sm text-zinc-200">{t.vehiculoModelo} <span className="px-2 py-0.5 text-xs font-mono bg-zinc-800 rounded">{t.patente}</span>{t.tamano && <span className="ml-1.5 text-[11px] text-zinc-400">({t.tamano})</span>}</p>
+                        <p className="text-xs text-zinc-400"><span className="text-[#00B4D8]">{t.servicio}</span> • Seña: <strong className="text-white">{Number(t.senia) > 0 ? ars(t.senia) : 'No'}</strong></p>
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      <a href={waUrl(t.telefono, turnoWa(t))} target="_blank" rel="noopener noreferrer" className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold ${t.telefono ? 'bg-emerald-600 text-white' : 'bg-zinc-800 text-zinc-500 pointer-events-none'}`}><Icon name="message-circle" className="w-4 h-4" /> Recordatorio WhatsApp</a>
+                      <button onClick={() => onIngresar(t)} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#00B4D8]/15 text-[#00B4D8] border border-[#00B4D8]/30 text-xs font-semibold"><Icon name="log-in" className="w-4 h-4" /> Ingresar</button>
+                      <button onClick={() => { setTurnos((p) => p.filter((x) => x.id !== t.id)); toast('Turno eliminado.'); }} className="p-2 rounded-xl bg-zinc-800 text-zinc-400 hover:text-[#E63946]"><Icon name="trash-2" className="w-4 h-4" /></button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="bg-[#1E1E1E] border border-zinc-800 rounded-2xl p-4 space-y-3">
+                <div className="flex justify-between items-center">
+                  <div className="flex gap-1.5">
+                    <button onClick={() => { const n = new Date(wk); n.setDate(n.getDate() - 7); setWk(n); }} className="p-2 rounded-lg bg-[#121212] border border-zinc-800"><Icon name="chevron-left" className="w-4 h-4" /></button>
+                    <button onClick={() => setWk(weekMon(new Date()))} className="px-3 py-1.5 rounded-lg bg-[#121212] border border-zinc-800 text-xs font-semibold">Hoy</button>
+                    <button onClick={() => { const n = new Date(wk); n.setDate(n.getDate() + 7); setWk(n); }} className="p-2 rounded-lg bg-[#121212] border border-zinc-800"><Icon name="chevron-right" className="w-4 h-4" /></button>
+                  </div>
+                  <span className="text-xs text-zinc-300">{fmtD(days[0].d)} - {fmtD(days[6].d)}</span>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-7 gap-2.5">
+                  {days.map((day) => (
+                    <div key={day.d} className={`rounded-xl border p-2.5 min-h-[140px] bg-[#121212] ${day.d === hoy ? 'border-[#E63946]' : 'border-zinc-800'}`}>
+                      <div className="flex justify-between items-center pb-1.5 mb-2 border-b border-zinc-800">
+                        <span className={`text-xs font-bold ${day.d === hoy ? 'text-[#E63946]' : 'text-zinc-400'}`}>{day.lbl} {day.dm}</span>
+                        <button onClick={() => open(day.d)} className="p-1 rounded bg-zinc-800 text-zinc-300"><Icon name="plus" className="w-3 h-3" /></button>
+                      </div>
+                      <div className="space-y-1.5">
+                        {sorted.filter((t) => t.fecha === day.d).map((t) => (
+                          <div key={t.id} className="p-2 rounded-lg bg-[#1E1E1E] border border-zinc-800 text-xs">
+                            <div className="flex justify-between"><span className="text-[#00B4D8] font-bold">{t.hora}</span><a href={waUrl(t.telefono, turnoWa(t))} target="_blank" rel="noopener noreferrer" className="text-emerald-400"><Icon name="message-circle" className="w-3.5 h-3.5" /></a></div>
+                            <p className="font-semibold text-white truncate">{t.vehiculoModelo}</p>
+                            <p className="text-[11px] font-mono text-zinc-400">{t.patente}</p>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {modal && (
+              <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
+                <form onSubmit={(e) => { e.preventDefault(); setTurnos((p) => [...p, { ...f, id: uid('t'), patente: pat(f.patente), senia: Number(f.senia) || 0, estado: 'Confirmado' }]); setModal(false); toast('Turno agendado.'); }} className="bg-[#1E1E1E] border border-zinc-800 rounded-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto p-5 space-y-3">
+                  <div className="flex justify-between items-center"><h2 className="font-bold text-lg text-white">Nuevo Turno</h2><button type="button" onClick={() => setModal(false)}><Icon name="x" className="w-5 h-5 text-zinc-400" /></button></div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <input required placeholder="Nombre del Cliente *" value={f.clienteNombre} onChange={(e) => setF({ ...f, clienteNombre: e.target.value })} className="px-3.5 py-2.5 rounded-xl bg-[#121212] border border-zinc-800 text-base sm:text-sm text-white" />
+                    <input type="tel" placeholder="WhatsApp (ej: 2664...)" value={f.telefono} onChange={(e) => setF({ ...f, telefono: e.target.value })} className="px-3.5 py-2.5 rounded-xl bg-[#121212] border border-zinc-800 text-base sm:text-sm text-white" />
+                    <input required placeholder="Marca / Modelo *" value={f.vehiculoModelo} onChange={(e) => setF({ ...f, vehiculoModelo: e.target.value })} className="px-3.5 py-2.5 rounded-xl bg-[#121212] border border-zinc-800 text-base sm:text-sm text-white" />
+                    <input required placeholder="Patente *" value={f.patente} onChange={(e) => setF({ ...f, patente: e.target.value.toUpperCase() })} className="px-3.5 py-2.5 rounded-xl bg-[#121212] border border-zinc-800 text-base sm:text-sm font-mono uppercase text-white" />
+                  </div>
+                  <div className="flex gap-2">{TAMANOS.map((tm) => <button type="button" key={tm} onClick={() => setF({ ...f, tamano: tm })} className={`flex-1 py-2 rounded-xl text-xs font-semibold border ${f.tamano === tm ? 'bg-[#00B4D8]/20 border-[#00B4D8] text-white' : 'bg-[#121212] border-zinc-800 text-zinc-400'}`}>{tm}</button>)}</div>
+                  <select value={f.servicio} onChange={(e) => setF({ ...f, servicio: e.target.value })} className="w-full px-3.5 py-2.5 rounded-xl bg-[#121212] border border-zinc-800 text-base sm:text-sm text-white">
+                    {servicios.length ? servicios.map((s) => <option key={s.id} value={s.nombre}>{s.nombre} ({ars(precioPorTam(s, f.tamano))})</option>) : <option value="Sacabollos / Detailing">Sacabollos / Detailing</option>}
+                  </select>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <input type="date" required value={f.fecha} onChange={(e) => setF({ ...f, fecha: e.target.value })} className="px-3 py-2.5 rounded-xl bg-[#121212] border border-zinc-800 text-base sm:text-sm text-white" />
+                    <input type="time" required value={f.hora} onChange={(e) => setF({ ...f, hora: e.target.value })} className="px-3 py-2.5 rounded-xl bg-[#121212] border border-zinc-800 text-base sm:text-sm text-white" />
+                    <input type="number" min="0" placeholder="Seña ($)" value={f.senia} onChange={(e) => setF({ ...f, senia: e.target.value })} className="px-3 py-2.5 rounded-xl bg-[#121212] border border-zinc-800 text-base sm:text-sm text-white" />
+                  </div>
+                  <div className="flex justify-end gap-2 pt-2"><button type="button" onClick={() => setModal(false)} className="px-4 py-2 rounded-xl bg-zinc-800 text-sm">Cancelar</button><button type="submit" className="px-5 py-2 rounded-xl bg-[#E63946] text-white text-sm font-semibold">Guardar</button></div>
+                </form>
+              </div>
+            )}
+          </div>
+        );
+      }
+
+      function Recepcion({ recepciones, setRecepciones, servicios, onFinalizar, toast }) {
+        const [modal, setModal] = useState(false);
+        const [ent, setEnt] = useState(null);
+        const [saldo, setSaldo] = useState('');
+        const [pago, setPago] = useState('Efectivo');
+        const [f, setF] = useState({ cliente: '', tel: '', modelo: '', patente: '', tamano: 'Auto', srv: servicios[0]?.nombre || '', precio: servicios[0]?.precio || 0, senia: '', rayones: false, detRay: '', bollos: false, detBol: '', llantas: 'Óptimas', comb: '1/2', zonas: [], obs: '' });
+
+        const toggleZona = (z) => setF((p) => ({ ...p, zonas: p.zonas.includes(z) ? p.zonas.filter((x) => x !== z) : [...p.zonas, z] }));
+        const setTam = (tm) => { const s = servicios.find((x) => x.nombre === f.srv); setF((p) => ({ ...p, tamano: tm, precio: s ? precioPorTam(s, tm) : p.precio })); };
+
+        return (
+          <div className="space-y-5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div><h1 className="text-2xl font-bold text-white">Recepción (Check-in)</h1><p className="text-sm text-zinc-400">Checklist exterior, zonas de bollos/rayones y cobro</p></div>
+              <button onClick={() => setModal(true)} className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#E63946] text-white text-sm font-semibold self-start"><Icon name="plus" className="w-4 h-4" /> Nueva Ficha</button>
+            </div>
+
+            {recepciones.length === 0 ? <div className="bg-[#1E1E1E] border border-dashed border-zinc-800 rounded-2xl p-8 text-center text-zinc-400 text-sm">Sin vehículos en recepción.</div> : recepciones.map((r) => {
+              const idx = STAGES.indexOf(r.etapa);
+              const sen = Number(r.senia) || 0;
+              const resta = Math.max(0, (Number(r.precio) || 0) - sen);
+              const msgListo = `¡Hola ${r.cliente}! 🔥🚗 Tu *${r.modelo}* (${r.patente}) ya está *LISTO PARA RETIRAR* en *${WORKSHOP.nombre}*.${resta > 0 ? `\nSaldo pendiente: *${ars(resta)}*` : ''}\n¡Te esperamos!`;
+              return (
+                <div key={r.id} className="bg-[#1E1E1E] border border-zinc-800 rounded-2xl p-4 sm:p-5 space-y-4">
+                  <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                    <div>
+                      <div className="flex flex-wrap items-center gap-2"><h3 className="text-lg font-bold text-white">{r.modelo}</h3><span className="px-2 py-0.5 text-xs font-mono bg-zinc-800 border border-zinc-700 rounded">{r.patente}</span><span className="px-2.5 py-0.5 text-xs font-semibold rounded-full bg-[#00B4D8]/15 text-[#00B4D8]">{r.srv}</span></div>
+                      <p className="text-xs text-zinc-400 mt-1">{r.cliente} • {fmtD(r.fecha)} ({r.hora} hs) • Total: <strong className="text-white">{ars(r.precio)}</strong>{sen > 0 && <> • Seña: <strong className="text-amber-400">{ars(sen)}</strong></>} • Resta: <strong className="text-emerald-400">{ars(resta)}</strong></p>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      {r.etapa === 'Listo para entregar' && (
+                        <>
+                          {r.tel && <a href={waUrl(r.tel, msgListo)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600 text-white text-xs font-semibold"><Icon name="message-circle" className="w-4 h-4" /> Avisar Listo</a>}
+                          <button onClick={() => { setEnt(r); setSaldo(String(resta)); setPago('Efectivo'); }} className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#E63946] text-white text-xs font-semibold"><Icon name="dollar-sign" className="w-4 h-4" /> Entregar y Cobrar</button>
+                        </>
+                      )}
+                      <button onClick={() => setRecepciones((p) => p.filter((x) => x.id !== r.id))} className="p-2 rounded-xl bg-zinc-800 text-zinc-400 hover:text-[#E63946]"><Icon name="trash-2" className="w-4 h-4" /></button>
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
+                    {STAGES.map((st, i) => {
+                      const act = r.etapa === st, done = i < idx;
+                      return (
+                        <button key={st} onClick={() => { setRecepciones((p) => p.map((x) => x.id === r.id ? { ...x, etapa: st } : x)); toast(`Estado: ${st}`); }} className={`px-3 py-2 rounded-xl border text-xs font-semibold text-left flex items-center gap-2 ${act ? (st === 'Listo para entregar' ? 'bg-emerald-500/20 border-emerald-500 text-emerald-300' : 'bg-[#00B4D8]/20 border-[#00B4D8] text-white') : done ? 'bg-zinc-800 border-zinc-700 text-zinc-300' : 'bg-[#121212] border-zinc-800 text-zinc-500'}`}>
+                          <span className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold shrink-0 ${act ? 'bg-[#00B4D8] text-black' : 'bg-zinc-800'}`}>{done ? '✓' : i + 1}</span>
+                          <span className="truncate">{st}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <div className="bg-[#121212] border border-zinc-800 rounded-xl p-3 grid grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+                    <div><span className="text-zinc-500 block">Rayones / Abolladuras</span><strong className="text-zinc-200">{r.chk.rayones ? `Rayones (${r.chk.detRay || 'sí'})` : 'Sin rayones'} • {r.chk.bollos ? `Bollos (${r.chk.detBol || 'sí'})` : 'Sin bollos'}</strong></div>
+                    <div><span className="text-zinc-500 block">Zonas marcadas</span><strong className="text-amber-400">{(r.chk.zonas || []).length ? r.chk.zonas.join(', ') : 'Ninguna'}</strong></div>
+                    <div><span className="text-zinc-500 block">Llantas / Combustible</span><strong className="text-zinc-200">{r.chk.llantas} • {r.chk.comb}</strong></div>
+                    <div><span className="text-zinc-500 block">Observaciones</span><span className="text-zinc-300">{r.obs || '-'}</span></div>
+                  </div>
+                </div>
+              );
+            })}
+
+            {modal && (
+              <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
+                <form onSubmit={(e) => { e.preventDefault(); const n = new Date(); setRecepciones((p) => [{ id: uid('r'), cliente: f.cliente, tel: f.tel, modelo: f.modelo, patente: pat(f.patente), tamano: f.tamano, srv: f.srv || 'Sacabollos / Detailing', precio: Number(f.precio) || 0, senia: Number(f.senia) || 0, fecha: hoyStr(), hora: `${String(n.getHours()).padStart(2, '0')}:${String(n.getMinutes()).padStart(2, '0')}`, etapa: 'Recepcionado', chk: { rayones: f.rayones, detRay: f.detRay, bollos: f.bollos, detBol: f.detBol, llantas: f.llantas, comb: f.comb, zonas: f.zonas }, obs: f.obs }, ...p]); setModal(false); toast('Vehículo recepcionado.'); }} className="bg-[#1E1E1E] border border-zinc-800 rounded-2xl w-full max-w-xl max-h-[90vh] overflow-y-auto p-5 space-y-3">
+                  <div className="flex justify-between items-center"><h2 className="font-bold text-lg text-white">Ficha de Ingreso</h2><button type="button" onClick={() => setModal(false)}><Icon name="x" className="w-5 h-5 text-zinc-400" /></button></div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <input required placeholder="Cliente *" value={f.cliente} onChange={(e) => setF({ ...f, cliente: e.target.value })} className="px-3 py-2.5 rounded-xl bg-[#121212] border border-zinc-800 text-base sm:text-sm text-white" />
+                    <input type="tel" placeholder="WhatsApp" value={f.tel} onChange={(e) => setF({ ...f, tel: e.target.value })} className="px-3 py-2.5 rounded-xl bg-[#121212] border border-zinc-800 text-base sm:text-sm text-white" />
+                    <input required placeholder="Vehículo *" value={f.modelo} onChange={(e) => setF({ ...f, modelo: e.target.value })} className="px-3 py-2.5 rounded-xl bg-[#121212] border border-zinc-800 text-base sm:text-sm text-white" />
+                    <input required placeholder="Patente *" value={f.patente} onChange={(e) => setF({ ...f, patente: e.target.value.toUpperCase() })} className="px-3 py-2.5 rounded-xl bg-[#121212] border border-zinc-800 text-base sm:text-sm font-mono uppercase text-white" />
+                  </div>
+                  <div className="flex gap-2">{TAMANOS.map((tm) => <button type="button" key={tm} onClick={() => setTam(tm)} className={`flex-1 py-2 rounded-xl text-xs font-semibold border ${f.tamano === tm ? 'bg-[#00B4D8]/20 border-[#00B4D8] text-white' : 'bg-[#121212] border-zinc-800 text-zinc-400'}`}>{tm}</button>)}</div>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                    <select value={f.srv} onChange={(e) => { const s = servicios.find((x) => x.nombre === e.target.value); setF({ ...f, srv: e.target.value, precio: s ? precioPorTam(s, f.tamano) : f.precio }); }} className="px-3 py-2.5 rounded-xl bg-[#121212] border border-zinc-800 text-base sm:text-sm text-white">{servicios.map((s) => <option key={s.id} value={s.nombre}>{s.nombre}</option>)}</select>
+                    <input type="number" placeholder="Total ($)" value={f.precio} onChange={(e) => setF({ ...f, precio: e.target.value })} className="px-3 py-2.5 rounded-xl bg-[#121212] border border-zinc-800 text-base sm:text-sm text-white" />
+                    <input type="number" min="0" placeholder="Seña ($)" value={f.senia} onChange={(e) => setF({ ...f, senia: e.target.value })} className="px-3 py-2.5 rounded-xl bg-[#121212] border border-zinc-800 text-base sm:text-sm text-white" />
+                  </div>
+                  <div className="bg-[#121212] border border-zinc-800 rounded-xl p-3 space-y-2.5 text-sm">
+                    <p className="text-xs font-semibold text-zinc-400">Zonas con detalles / bollos (tocar para marcar):</p>
+                    <div className="flex flex-wrap gap-1.5">{ZONAS.map((z) => <button type="button" key={z} onClick={() => toggleZona(z)} className={`px-2.5 py-1 rounded-lg text-xs font-semibold border ${f.zonas.includes(z) ? 'bg-[#E63946]/25 border-[#E63946] text-white' : 'bg-[#1E1E1E] border-zinc-700 text-zinc-400'}`}>{z}</button>)}</div>
+                    <label className="flex items-center gap-2"><input type="checkbox" checked={f.rayones} onChange={(e) => setF({ ...f, rayones: e.target.checked })} className="accent-[#E63946]" /> Rayones previos</label>
+                    {f.rayones && <input placeholder="Detalle rayones..." value={f.detRay} onChange={(e) => setF({ ...f, detRay: e.target.value })} className="w-full px-3 py-2 rounded-lg bg-[#1E1E1E] border border-zinc-700 text-base sm:text-xs" />}
+                    <label className="flex items-center gap-2"><input type="checkbox" checked={f.bollos} onChange={(e) => setF({ ...f, bollos: e.target.checked })} className="accent-[#E63946]" /> Abolladuras / Granizo</label>
+                    {f.bollos && <input placeholder="Ej: 4 bollos en capot, golpe puerta..." value={f.detBol} onChange={(e) => setF({ ...f, detBol: e.target.value })} className="w-full px-3 py-2 rounded-lg bg-[#1E1E1E] border border-zinc-700 text-base sm:text-xs" />}
+                    <div className="grid grid-cols-2 gap-2"><select value={f.llantas} onChange={(e) => setF({ ...f, llantas: e.target.value })} className="px-3 py-2 rounded-lg bg-[#1E1E1E] border border-zinc-700 text-base sm:text-xs"><option>Óptimas</option><option>Marcas leves</option><option>Rayadas</option></select><select value={f.comb} onChange={(e) => setF({ ...f, comb: e.target.value })} className="px-3 py-2 rounded-lg bg-[#1E1E1E] border border-zinc-700 text-base sm:text-xs"><option>Reserva</option><option>1/4</option><option>1/2</option><option>3/4</option><option>Lleno</option></select></div>
+                  </div>
+                  <textarea rows={2} placeholder="Observaciones..." value={f.obs} onChange={(e) => setF({ ...f, obs: e.target.value })} className="w-full px-3 py-2 rounded-xl bg-[#121212] border border-zinc-800 text-base sm:text-sm text-white" />
+                  <div className="flex justify-end gap-2"><button type="button" onClick={() => setModal(false)} className="px-4 py-2 rounded-xl bg-zinc-800 text-sm">Cancelar</button><button type="submit" className="px-5 py-2 rounded-xl bg-[#E63946] text-white text-sm font-semibold">Ingresar</button></div>
+                </form>
+              </div>
+            )}
+
+            {ent && (
+              <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
+                <form onSubmit={(e) => { e.preventDefault(); onFinalizar(ent, (Number(saldo) || 0) + (Number(ent.senia) || 0), pago); setEnt(null); }} className="bg-[#1E1E1E] border border-zinc-800 rounded-2xl w-full max-w-sm p-5 space-y-4">
+                  <h2 className="font-bold text-lg text-white">Entregar y Cobrar Saldo</h2>
+                  <div className="bg-[#121212] border border-zinc-800 rounded-xl p-3 text-xs space-y-1">
+                    <p className="font-bold text-white">{ent.modelo} ({ent.patente})</p>
+                    <p className="text-zinc-400">Total trabajo: <strong className="text-white">{ars(ent.precio)}</strong></p>
+                    <p className="text-amber-400">Seña ya abonada: <strong>{ars(ent.senia || 0)}</strong></p>
+                  </div>
+                  <div><label className="text-xs text-zinc-400 block mb-1">Saldo a cobrar hoy ($ ARS)</label><input type="number" min="0" required value={saldo} onChange={(e) => setSaldo(e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl bg-[#121212] border border-zinc-800 text-lg font-bold text-emerald-400" /></div>
+                  <div className="flex gap-2">{PAGOS.map((pg) => <button type="button" key={pg} onClick={() => setPago(pg)} className={`flex-1 py-2 rounded-xl text-xs font-semibold border ${pago === pg ? 'bg-[#00B4D8]/20 border-[#00B4D8] text-white' : 'bg-[#121212] border-zinc-800 text-zinc-400'}`}>{pg}</button>)}</div>
+                  <div className="flex justify-end gap-2"><button type="button" onClick={() => setEnt(null)} className="px-4 py-2 rounded-xl bg-zinc-800 text-sm">Cancelar</button><button type="submit" className="px-4 py-2 rounded-xl bg-emerald-600 text-white text-sm font-semibold">Confirmar</button></div>
+                </form>
+              </div>
+            )}
+          </div>
+        );
+      }
+
+      function Presupuestos({ servicios, setServicios, clientes, presupuestos, setPresupuestos, toast }) {
+        const [tab, setTab] = useState('armar');
+        const [cli, setCli] = useState(''); const [tel, setTel] = useState(''); const [mod, setMod] = useState(''); const [pate, setPate] = useState(''); const [tam, setTam] = useState('Auto');
+        const [items, setItems] = useState([]); const [dTip, setDTip] = useState('pct'); const [dVal, setDVal] = useState(0);
+        const [srvId, setSrvId] = useState(servicios[0]?.id || '');
+        const [editS, setEditS] = useState(null); const [sf, setSf] = useState({ nombre: '', cat: 'Estética', precio: '', precioSuv: '', precioPickup: '', desc: '' });
+
+        const opts = clientes.flatMap((c) => (c.autos || []).map((v) => ({ k: `${c.id}_${v.id}`, c: c.nombre, t: c.tel, m: v.modelo, p: v.patente })));
+        const sub = items.reduce((a, i) => a + i.precio * i.cant, 0);
+        const desc = dTip === 'pct' ? Math.round((sub * Math.min(Number(dVal) || 0, 100)) / 100) : Math.min(Number(dVal) || 0, sub);
+        const tot = Math.max(0, sub - desc);
+        const nro = `P-${String(presupuestos.length + 1).padStart(4, '0')}`;
+        const txt = () => `*PRESUPUESTO - ${WORKSHOP.nombre}* 🔥🚗\n👤 ${cli || 'Cliente'}\n🚘 ${mod || '-'} (${pate || '-'}) [${tam}]\n\n` + items.map((i) => `• ${i.nombre}${i.cant > 1 ? ` x${i.cant}` : ''}: ${ars(i.precio * i.cant)}`).join('\n') + `\n\nSubtotal: ${ars(sub)}${desc > 0 ? `\nDescuento: -${ars(desc)}` : ''}\n✅ *TOTAL: ${ars(tot)}*\n📲 ${WORKSHOP.tel}`;
+
+        return (
+          <div className="space-y-5">
+            <div className="no-print flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div><h1 className="text-2xl font-bold text-white">Presupuestos y Servicios</h1><p className="text-sm text-zinc-400">Tarifas por tamaño, cantidades (bollos/paños) y PDF</p></div>
+              <div className="inline-flex rounded-xl bg-[#1E1E1E] border border-zinc-800 p-1 self-start">
+                <button onClick={() => setTab('armar')} className={`px-3.5 py-2 rounded-lg text-xs font-semibold ${tab === 'armar' ? 'bg-[#E63946] text-white' : 'text-zinc-400'}`}>Presupuesto</button>
+                <button onClick={() => setTab('cat')} className={`px-3.5 py-2 rounded-lg text-xs font-semibold ${tab === 'cat' ? 'bg-[#E63946] text-white' : 'text-zinc-400'}`}>Catálogo</button>
+              </div>
+            </div>
+
+            {tab === 'armar' ? (
+              <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
+                <div className="no-print xl:col-span-5 bg-[#1E1E1E] border border-zinc-800 rounded-2xl p-4 space-y-3">
+                  <select onChange={(e) => { const o = opts.find((x) => x.k === e.target.value); if (o) { setCli(o.c); setTel(o.t); setMod(o.m); setPate(o.p); } }} className="w-full px-3 py-2.5 rounded-xl bg-[#121212] border border-zinc-800 text-base sm:text-sm text-white">
+                    <option value="">-- Elegir cliente guardado --</option>
+                    {opts.map((o) => <option key={o.k} value={o.k}>{o.c} — {o.m} ({o.p})</option>)}
+                  </select>
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <input placeholder="Cliente" value={cli} onChange={(e) => setCli(e.target.value)} className="px-3 py-2 rounded-xl bg-[#121212] border border-zinc-800 text-base sm:text-sm" />
+                    <input placeholder="WhatsApp" value={tel} onChange={(e) => setTel(e.target.value)} className="px-3 py-2 rounded-xl bg-[#121212] border border-zinc-800 text-base sm:text-sm" />
+                    <input placeholder="Vehículo" value={mod} onChange={(e) => setMod(e.target.value)} className="px-3 py-2 rounded-xl bg-[#121212] border border-zinc-800 text-base sm:text-sm" />
+                    <input placeholder="Patente" value={pate} onChange={(e) => setPate(e.target.value.toUpperCase())} className="px-3 py-2 rounded-xl bg-[#121212] border border-zinc-800 text-base sm:text-sm font-mono uppercase" />
+                  </div>
+                  <div className="flex gap-2">{TAMANOS.map((tm) => <button type="button" key={tm} onClick={() => setTam(tm)} className={`flex-1 py-2 rounded-xl text-xs font-semibold border ${tam === tm ? 'bg-[#00B4D8]/20 border-[#00B4D8] text-white' : 'bg-[#121212] border-zinc-800 text-zinc-400'}`}>{tm}</button>)}</div>
+                  <div className="flex gap-2">
+                    <select value={srvId} onChange={(e) => setSrvId(e.target.value)} className="flex-1 px-3 py-2 rounded-xl bg-[#121212] border border-zinc-800 text-base sm:text-sm">{servicios.map((s) => <option key={s.id} value={s.id}>{s.nombre} ({ars(precioPorTam(s, tam))})</option>)}</select>
+                    <button onClick={() => { const s = servicios.find((x) => x.id === srvId) || servicios[0]; if (s) setItems((p) => [...p, { nombre: `${s.nombre} (${tam})`, precio: precioPorTam(s, tam), cant: 1 }]); }} className="px-4 py-2 rounded-xl bg-[#00B4D8] text-black text-sm font-bold">+ Sumar</button>
+                  </div>
+                  {items.map((it, i) => (
+                    <div key={i} className="flex items-center gap-2 bg-[#121212] border border-zinc-800 rounded-xl px-3 py-2 text-xs">
+                      <span className="flex-1 font-semibold truncate">{it.nombre}</span>
+                      <div className="flex items-center gap-1">
+                        <button type="button" onClick={() => setItems((p) => p.map((x, idx) => idx === i ? { ...x, cant: Math.max(1, x.cant - 1) } : x))} className="w-6 h-6 rounded bg-zinc-800 font-bold">-</button>
+                        <span className="w-5 text-center font-bold">{it.cant}</span>
+                        <button type="button" onClick={() => setItems((p) => p.map((x, idx) => idx === i ? { ...x, cant: x.cant + 1 } : x))} className="w-6 h-6 rounded bg-zinc-800 font-bold">+</button>
+                      </div>
+                      <input type="number" value={it.precio} onChange={(e) => setItems((p) => p.map((x, idx) => idx === i ? { ...x, precio: Number(e.target.value) || 0 } : x))} className="w-20 px-2 py-1 rounded bg-[#1E1E1E] border border-zinc-700 text-right text-base sm:text-xs" />
+                      <button onClick={() => setItems((p) => p.filter((_, idx) => idx !== i))} className="text-zinc-500 hover:text-[#E63946]"><Icon name="trash-2" className="w-4 h-4" /></button>
+                    </div>
+                  ))}
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <select value={dTip} onChange={(e) => setDTip(e.target.value)} className="px-3 py-2 rounded-xl bg-[#121212] border border-zinc-800 text-base sm:text-sm"><option value="pct">Descuento (%)</option><option value="ars">Descuento ($)</option></select>
+                    <input type="number" min="0" value={dVal} onChange={(e) => setDVal(e.target.value)} className="px-3 py-2 rounded-xl bg-[#121212] border border-zinc-800 text-base sm:text-sm" />
+                  </div>
+                  <button onClick={() => { if (!cli || !items.length) return toast('Cargá cliente y servicios.', 'error'); setPresupuestos((p) => [{ id: uid('p'), nro, fecha: hoyStr(), cliente: cli, tel, modelo: mod, patente: pate, items, total: tot }, ...p]); toast('Presupuesto guardado.'); }} className="w-full py-2.5 rounded-xl bg-[#E63946] text-white text-sm font-semibold">Guardar Presupuesto</button>
+                </div>
+
+                <div className="xl:col-span-7 space-y-3">
+                  <div className="no-print flex flex-wrap justify-end gap-2 bg-[#1E1E1E] border border-zinc-800 rounded-2xl p-3">
+                    <button onClick={() => { navigator.clipboard?.writeText(txt()); toast('Resumen copiado.'); }} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-zinc-800 text-xs font-semibold"><Icon name="copy" className="w-4 h-4 text-[#00B4D8]" /> Copiar WhatsApp</button>
+                    {tel && <a href={waUrl(tel, txt())} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600 text-white text-xs font-semibold"><Icon name="message-circle" className="w-4 h-4" /> Enviar</a>}
+                    <button onClick={() => window.print()} className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#00B4D8] text-black text-xs font-bold"><Icon name="printer" className="w-4 h-4" /> Imprimir / PDF</button>
+                  </div>
+                  <div className="print-doc bg-white text-zinc-900 rounded-2xl p-6 shadow-xl">
+                    <div className="flex justify-between items-center pb-4 border-b-2 border-zinc-200">
+                      <div><h2 className="text-xl font-extrabold">{WORKSHOP.nombre}</h2><p className="text-xs text-zinc-500">{WORKSHOP.rubro} • Tel: {WORKSHOP.tel}</p></div>
+                      <div className="text-right"><span className="px-3 py-1 rounded-full bg-[#E63946]/10 text-[#E63946] text-xs font-bold">{nro}</span><p className="text-xs text-zinc-500 mt-1">{fmtD(hoyStr())}</p></div>
+                    </div>
+                    <div className="grid grid-cols-2 gap-4 py-4 border-b border-zinc-200 text-sm">
+                      <div><p className="text-[10px] uppercase text-zinc-400 font-bold">Cliente</p><p className="font-bold">{cli || 'A confirmar'}</p><p className="text-xs text-zinc-600">{tel}</p></div>
+                      <div><p className="text-[10px] uppercase text-zinc-400 font-bold">Vehículo</p><p className="font-bold">{mod || 'A confirmar'} ({tam})</p><p className="text-xs font-mono text-zinc-600">{pate}</p></div>
+                    </div>
+                    <table className="w-full text-sm my-4">
+                      <thead><tr className="border-b border-zinc-300 text-left text-xs uppercase text-zinc-500"><th className="pb-2">Servicio</th><th className="pb-2 text-center">Cant.</th><th className="pb-2 text-right">Importe</th></tr></thead>
+                      <tbody className="divide-y divide-zinc-200">{items.length === 0 ? <tr><td colSpan={3} className="py-6 text-center text-xs text-zinc-400">Agregá servicios.</td></tr> : items.map((it, i) => <tr key={i}><td className="py-2 font-semibold">{it.nombre}</td><td className="py-2 text-center text-zinc-600">{it.cant}</td><td className="py-2 text-right font-bold">{ars(it.precio * it.cant)}</td></tr>)}</tbody>
+                    </table>
+                    <div className="border-t-2 border-zinc-200 pt-3 flex flex-col items-end text-sm space-y-1">
+                      <div className="flex justify-between w-52 text-zinc-600"><span>Subtotal:</span><span>{ars(sub)}</span></div>
+                      {desc > 0 && <div className="flex justify-between w-52 text-[#E63946]"><span>Descuento:</span><span>-{ars(desc)}</span></div>}
+                      <div className="flex justify-between w-52 text-lg font-extrabold pt-1 border-t border-zinc-200"><span>TOTAL:</span><span>{ars(tot)}</span></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                <div className="flex justify-end"><button onClick={() => { setEditS({ nuevo: true }); setSf({ nombre: '', cat: 'Sacabollos', precio: '', precioSuv: '', precioPickup: '', desc: '' }); }} className="px-4 py-2 rounded-xl bg-[#E63946] text-white text-sm font-semibold">+ Nuevo Servicio</button></div>
+                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+                  {servicios.map((s) => (
+                    <div key={s.id} className="bg-[#1E1E1E] border border-zinc-800 rounded-2xl p-4 flex flex-col justify-between gap-3">
+                      <div><span className="text-[11px] font-semibold text-[#00B4D8]">{s.cat}</span><h3 className="font-bold text-white mt-0.5">{s.nombre}</h3><p className="text-xs text-zinc-400 mt-1">{s.desc}</p></div>
+                      <div className="space-y-2 pt-2 border-t border-zinc-800">
+                        <div className="flex justify-between text-xs text-zinc-400"><span>Auto: <strong className="text-emerald-400">{ars(precioPorTam(s, 'Auto'))}</strong></span><span>SUV: <strong className="text-white">{ars(precioPorTam(s, 'SUV'))}</strong></span><span>Pick-up: <strong className="text-white">{ars(precioPorTam(s, 'Pick-up'))}</strong></span></div>
+                        <div className="flex justify-end gap-1.5"><button onClick={() => { setEditS(s); setSf({ ...s, precio: String(s.precio), precioSuv: String(s.precioSuv || ''), precioPickup: String(s.precioPickup || '') }); }} className="p-2 rounded-lg bg-zinc-800"><Icon name="edit-3" className="w-4 h-4" /></button><button onClick={() => setServicios((p) => p.filter((x) => x.id !== s.id))} className="p-2 rounded-lg bg-zinc-800 hover:text-[#E63946]"><Icon name="trash-2" className="w-4 h-4" /></button></div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {editS && (
+              <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
+                <form onSubmit={(e) => { e.preventDefault(); const obj = { ...sf, precio: Number(sf.precio) || 0, precioSuv: Number(sf.precioSuv) || 0, precioPickup: Number(sf.precioPickup) || 0 }; if (editS.nuevo) setServicios((p) => [...p, { ...obj, id: uid('s') }]); else setServicios((p) => p.map((x) => x.id === editS.id ? { ...x, ...obj } : x)); setEditS(null); toast('Catálogo actualizado.'); }} className="bg-[#1E1E1E] border border-zinc-800 rounded-2xl w-full max-w-md p-5 space-y-3">
+                  <h2 className="font-bold text-lg text-white">{editS.nuevo ? 'Nuevo Servicio' : 'Editar Servicio'}</h2>
+                  <input required placeholder="Nombre *" value={sf.nombre} onChange={(e) => setSf({ ...sf, nombre: e.target.value })} className="w-full px-3 py-2.5 rounded-xl bg-[#121212] border border-zinc-800 text-base sm:text-sm" />
+                  <input placeholder="Categoría (ej: Sacabollos, Polarizados...)" value={sf.cat} onChange={(e) => setSf({ ...sf, cat: e.target.value })} className="w-full px-3 py-2.5 rounded-xl bg-[#121212] border border-zinc-800 text-base sm:text-sm" />
+                  <div className="grid grid-cols-3 gap-2"><input type="number" required placeholder="Auto ($)" value={sf.precio} onChange={(e) => setSf({ ...sf, precio: e.target.value })} className="px-3 py-2.5 rounded-xl bg-[#121212] border border-zinc-800 text-base sm:text-sm" /><input type="number" placeholder="SUV (+20%)" value={sf.precioSuv} onChange={(e) => setSf({ ...sf, precioSuv: e.target.value })} className="px-3 py-2.5 rounded-xl bg-[#121212] border border-zinc-800 text-base sm:text-sm" /><input type="number" placeholder="Pick-up" value={sf.precioPickup} onChange={(e) => setSf({ ...sf, precioPickup: e.target.value })} className="px-3 py-2.5 rounded-xl bg-[#121212] border border-zinc-800 text-base sm:text-sm" /></div>
+                  <textarea rows={2} placeholder="Descripción" value={sf.desc} onChange={(e) => setSf({ ...sf, desc: e.target.value })} className="w-full px-3 py-2.5 rounded-xl bg-[#121212] border border-zinc-800 text-base sm:text-sm" />
+                  <div className="flex justify-end gap-2"><button type="button" onClick={() => setEditS(null)} className="px-4 py-2 rounded-xl bg-zinc-800 text-sm">Cancelar</button><button type="submit" className="px-4 py-2 rounded-xl bg-[#E63946] text-white text-sm font-semibold">Guardar</button></div>
+                </form>
+              </div>
+            )}
+          </div>
+        );
+      }
+
+      function Clientes({ clientes, setClientes, toast }) {
+        const [q, setQ] = useState(''); const [sel, setSel] = useState(null); const [modal, setModal] = useState(false);
+        const [f, setF] = useState({ nombre: '', tel: '', modelo: '', patente: '' });
+        const ql = q.trim().toLowerCase();
+        const list = clientes.filter((c) => !ql || c.nombre.toLowerCase().includes(ql) || (c.autos || []).some((v) => v.patente.toLowerCase().includes(ql) || v.modelo.toLowerCase().includes(ql)));
+        const sCli = sel ? clientes.find((c) => c.id === sel.c) : null;
+        const sAut = sCli ? (sCli.autos || []).find((v) => v.id === sel.v) : null;
+
+        return (
+          <div className="space-y-5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div><h1 className="text-2xl font-bold text-white">Clientes e Historial</h1><p className="text-sm text-zinc-400">Buscá por nombre o patente</p></div>
+              <button onClick={() => setModal(true)} className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#E63946] text-white text-sm font-semibold self-start"><Icon name="user-plus" className="w-4 h-4" /> Nuevo Cliente</button>
+            </div>
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar por nombre o patente (ej: AF 482 KL)..." className="w-full px-4 py-3 rounded-2xl bg-[#1E1E1E] border border-zinc-800 text-base sm:text-sm text-white" />
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+              <div className="lg:col-span-5 space-y-3">
+                {list.map((c) => (
+                  <div key={c.id} className="bg-[#1E1E1E] border border-zinc-800 rounded-2xl p-4 space-y-2">
+                    <div className="flex justify-between"><div><h3 className="font-bold text-white">{c.nombre}</h3><p className="text-xs text-zinc-400">{c.tel || 'Sin tel.'}</p></div><button onClick={() => setClientes((p) => p.filter((x) => x.id !== c.id))} className="text-zinc-500 hover:text-[#E63946]"><Icon name="trash-2" className="w-4 h-4" /></button></div>
+                    {(c.autos || []).map((v) => (
+                      <button key={v.id} onClick={() => setSel({ c: c.id, v: v.id })} className={`w-full text-left p-3 rounded-xl border flex justify-between items-center ${sel?.v === v.id ? 'bg-[#00B4D8]/15 border-[#00B4D8]' : 'bg-[#121212] border-zinc-800'}`}>
+                        <div><p className="text-sm font-semibold text-white">{v.modelo}</p><p className="text-xs text-zinc-400">{(v.hist || []).length} servicios</p></div>
+                        <span className="px-2 py-0.5 bg-zinc-800 border border-zinc-700 rounded text-xs font-mono font-bold">{v.patente}</span>
+                      </button>
+                    ))}
+                  </div>
+                ))}
+              </div>
+              <div className="lg:col-span-7">
+                {!sAut ? <div className="bg-[#1E1E1E] border border-dashed border-zinc-800 rounded-2xl p-10 text-center text-sm text-zinc-400">Tocá un vehículo para ver su historial.</div> : (
+                  <div className="bg-[#1E1E1E] border border-zinc-800 rounded-2xl p-5 space-y-4">
+                    <div className="flex justify-between items-center border-b border-zinc-800 pb-3">
+                      <div><h2 className="text-lg font-bold text-white">{sAut.modelo} <span className="text-xs font-mono px-2 py-0.5 bg-zinc-800 rounded">{sAut.patente}</span></h2><p className="text-xs text-zinc-400">Titular: {sCli.nombre}</p></div>
+                      <span className="text-lg font-extrabold text-emerald-400">{ars((sAut.hist || []).reduce((a, h) => a + (Number(h.monto) || 0), 0))}</span>
+                    </div>
+                    {(sAut.hist || []).some((h) => h.srv.toLowerCase().includes('cerám')) && sCli.tel && (
+                      <div className="bg-[#00B4D8]/10 border border-[#00B4D8]/30 rounded-xl p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+                        <span>Tiene <strong>Tratamiento Cerámico</strong>: ideal recordar mantenimiento.</span>
+                        <a href={waUrl(sCli.tel, `¡Hola ${sCli.nombre}! 🔥 Te escribimos de *${WORKSHOP.nombre}* para recordarte el lavado de mantenimiento del tratamiento cerámico de tu *${sAut.modelo}* (${sAut.patente}).`)} target="_blank" rel="noopener noreferrer" className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-semibold self-start">Recordar WhatsApp</a>
+                      </div>
+                    )}
+                    <div className="space-y-2">
+                      {(sAut.hist || []).length === 0 ? <p className="text-xs text-zinc-500">Sin servicios realizados aún.</p> : [...sAut.hist].sort((a, b) => b.fecha.localeCompare(a.fecha)).map((h) => (
+                        <div key={h.id} className="bg-[#121212] border border-zinc-800 rounded-xl p-3 flex justify-between items-center">
+                          <div><p className="text-xs text-[#E63946] font-semibold">{fmtD(h.fecha)} {h.pago ? `• ${h.pago}` : ''}</p><p className="text-sm font-bold text-white">{h.srv}</p><p className="text-xs text-zinc-400">{h.obs}</p></div>
+                          <span className="font-bold text-emerald-400 text-sm">{ars(h.monto)}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+            {modal && (
+              <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
+                <form onSubmit={(e) => { e.preventDefault(); const cid = uid('c'), vid = uid('v'); setClientes((p) => [{ id: cid, nombre: f.nombre, tel: f.tel, autos: [{ id: vid, modelo: f.modelo, patente: pat(f.patente), hist: [] }] }, ...p]); setSel({ c: cid, v: vid }); setModal(false); toast('Cliente guardado.'); }} className="bg-[#1E1E1E] border border-zinc-800 rounded-2xl w-full max-w-md p-5 space-y-3">
+                  <h2 className="font-bold text-lg text-white">Nuevo Cliente y Vehículo</h2>
+                  <input required placeholder="Nombre *" value={f.nombre} onChange={(e) => setF({ ...f, nombre: e.target.value })} className="w-full px-3 py-2.5 rounded-xl bg-[#121212] border border-zinc-800 text-base sm:text-sm" />
+                  <input type="tel" placeholder="WhatsApp" value={f.tel} onChange={(e) => setF({ ...f, tel: e.target.value })} className="w-full px-3 py-2.5 rounded-xl bg-[#121212] border border-zinc-800 text-base sm:text-sm" />
+                  <input required placeholder="Modelo *" value={f.modelo} onChange={(e) => setF({ ...f, modelo: e.target.value })} className="w-full px-3 py-2.5 rounded-xl bg-[#121212] border border-zinc-800 text-base sm:text-sm" />
+                  <input required placeholder="Patente *" value={f.patente} onChange={(e) => setF({ ...f, patente: e.target.value.toUpperCase() })} className="w-full px-3 py-2.5 rounded-xl bg-[#121212] border border-zinc-800 text-base sm:text-sm font-mono uppercase" />
+                  <div className="flex justify-end gap-2"><button type="button" onClick={() => setModal(false)} className="px-4 py-2 rounded-xl bg-zinc-800 text-sm">Cancelar</button><button type="submit" className="px-4 py-2 rounded-xl bg-[#E63946] text-white text-sm font-semibold">Guardar</button></div>
+                </form>
+              </div>
+            )}
+          </div>
+        );
+      }
+
+      function Stock({ stock, setStock, toast }) {
+        const [modal, setModal] = useState(false);
+        const [f, setF] = useState({ nombre: '', cat: 'Sacabollos', u: 'unid.', cant: '1', min: '2' });
+        const adj = (id, d) => setStock((p) => p.map((i) => i.id === id ? { ...i, cant: Math.max(0, Number(i.cant) + d) } : i));
+
+        return (
+          <div className="space-y-5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div><h1 className="text-2xl font-bold text-white">Control de Insumos</h1><p className="text-sm text-zinc-400">Pads, compuestos, cerámicos, láminas, microfibras y PDR</p></div>
+              <button onClick={() => setModal(true)} className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#E63946] text-white text-sm font-semibold self-start"><Icon name="plus" className="w-4 h-4" /> Nuevo Insumo</button>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+              {stock.map((i) => {
+                const low = Number(i.cant) <= Number(i.min);
+                return (
+                  <div key={i.id} className={`bg-[#1E1E1E] rounded-2xl p-4 border space-y-3 ${low ? 'border-[#E63946]' : 'border-zinc-800'}`}>
+                    <div className="flex justify-between"><div><span className="text-[11px] font-semibold text-[#00B4D8] uppercase">{i.cat}</span><h3 className="font-bold text-white">{i.nombre}</h3></div><button onClick={() => setStock((p) => p.filter((x) => x.id !== i.id))} className="text-zinc-500 hover:text-[#E63946]"><Icon name="trash-2" className="w-4 h-4" /></button></div>
+                    <div className="flex justify-between text-xs"><span className="text-zinc-400">Mín: {i.min} {i.u}</span>{low ? <span className="px-2 py-0.5 rounded-full bg-[#E63946]/20 text-[#E63946] font-bold">Stock Bajo</span> : <span className="text-emerald-400 font-semibold">OK</span>}</div>
+                    <div className="flex justify-between items-center pt-2 border-t border-zinc-800">
+                      <div><span className="text-2xl font-extrabold text-white">{i.cant}</span> <span className="text-xs text-zinc-400">{i.u}</span></div>
+                      <div className="flex gap-2"><button onClick={() => adj(i.id, -1)} className="w-9 h-9 rounded-xl bg-[#121212] border border-zinc-700 flex items-center justify-center"><Icon name="minus" className="w-4 h-4" /></button><button onClick={() => adj(i.id, 1)} className="w-9 h-9 rounded-xl bg-[#121212] border border-zinc-700 flex items-center justify-center"><Icon name="plus" className="w-4 h-4" /></button></div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+            {modal && (
+              <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
+                <form onSubmit={(e) => { e.preventDefault(); setStock((p) => [{ ...f, id: uid('k'), cant: Number(f.cant) || 0, min: Number(f.min) || 1 }, ...p]); setModal(false); toast('Insumo guardado.'); }} className="bg-[#1E1E1E] border border-zinc-800 rounded-2xl w-full max-w-md p-5 space-y-3">
+                  <h2 className="font-bold text-lg text-white">Nuevo Insumo</h2>
+                  <input required placeholder="Nombre *" value={f.nombre} onChange={(e) => setF({ ...f, nombre: e.target.value })} className="w-full px-3 py-2.5 rounded-xl bg-[#121212] border border-zinc-800 text-base sm:text-sm" />
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <input placeholder="Categoría (ej: Sacabollos)" value={f.cat} onChange={(e) => setF({ ...f, cat: e.target.value })} className="px-3 py-2.5 rounded-xl bg-[#121212] border border-zinc-800 text-base sm:text-sm" />
+                    <input placeholder="Unidad" value={f.u} onChange={(e) => setF({ ...f, u: e.target.value })} className="px-3 py-2.5 rounded-xl bg-[#121212] border border-zinc-800 text-base sm:text-sm" />
+                    <input type="number" placeholder="Cantidad" value={f.cant} onChange={(e) => setF({ ...f, cant: e.target.value })} className="px-3 py-2.5 rounded-xl bg-[#121212] border border-zinc-800 text-base sm:text-sm" />
+                    <input type="number" placeholder="Mínimo" value={f.min} onChange={(e) => setF({ ...f, min: e.target.value })} className="px-3 py-2.5 rounded-xl bg-[#121212] border border-zinc-800 text-base sm:text-sm" />
+                  </div>
+                  <div className="flex justify-end gap-2"><button type="button" onClick={() => setModal(false)} className="px-4 py-2 rounded-xl bg-zinc-800 text-sm">Cancelar</button><button type="submit" className="px-4 py-2 rounded-xl bg-[#E63946] text-white text-sm font-semibold">Guardar</button></div>
+                </form>
+              </div>
+            )}
+          </div>
+        );
+      }
+
+      const NAV = [
+        { id: 'dashboard', lbl: 'Inicio', icon: 'layout-dashboard' },
+        { id: 'turnos', lbl: 'Turnos', icon: 'calendar-clock' },
+        { id: 'recepcion', lbl: 'Recepción', icon: 'clipboard-check' },
+        { id: 'presupuestos', lbl: 'Presupuestos', icon: 'file-text' },
+        { id: 'clientes', lbl: 'Clientes', icon: 'users' },
+        { id: 'stock', lbl: 'Stock', icon: 'package' },
+      ];
+
+      function App() {
+        const [tab, setTab] = useState('dashboard');
+        const [menu, setMenu] = useState(false);
+        const [sysM, setSysM] = useState(false);
+        const [keepSrv, setKeepSrv] = useState(true);
+        const [toastMsg, setToastMsg] = useState(null);
+        const [data, setData] = useState(() => { try { const s = localStorage.getItem(KEY); if (s) return JSON.parse(s); } catch {} return seed(); });
+
+        useEffect(() => { try { localStorage.setItem(KEY, JSON.stringify(data)); } catch {} }, [data]);
+        const toast = (m, t = 'ok') => { setToastMsg({ m, t }); setTimeout(() => setToastMsg(null), 2800); };
+        const upd = (k) => (fn) => setData((p) => ({ ...p, [k]: typeof fn === 'function' ? fn(p[k]) : fn }));
+
+        const ingresar = (t) => {
+          const s = data.servicios.find((x) => x.nombre === t.servicio); const n = new Date();
+          const tam = t.tamano || 'Auto';
+          const r = { id: uid('r'), cliente: t.clienteNombre, tel: t.telefono, modelo: t.vehiculoModelo, patente: pat(t.patente), tamano: tam, srv: t.servicio, precio: s ? precioPorTam(s, tam) : 0, senia: Number(t.senia) || 0, fecha: hoyStr(), hora: `${String(n.getHours()).padStart(2, '0')}:${String(n.getMinutes()).padStart(2, '0')}`, etapa: 'Recepcionado', chk: { rayones: false, detRay: '', bollos: false, detBol: '', llantas: 'Óptimas', comb: '1/2', zonas: [] }, obs: '' };
+          setData((p) => ({ ...p, recepciones: [r, ...p.recepciones], turnos: p.turnos.filter((x) => x.id !== t.id) }));
+          setTab('recepcion'); toast('Ingresado a Recepción.');
+        };
+
+        const finalizar = (r, montoTotal, pago) => {
+          const pNorm = pat(r.patente), h = { id: uid('h'), fecha: hoyStr(), srv: r.srv, monto: montoTotal, pago, obs: r.obs || 'Entregado.' };
+          setData((p) => {
+            let ok = false;
+            const clientes = p.clientes.map((c) => (c.autos || []).some((v) => pat(v.patente) === pNorm) ? (ok = true, { ...c, autos: c.autos.map((v) => pat(v.patente) === pNorm ? { ...v, hist: [h, ...(v.hist || [])] } : v) }) : c);
+            if (!ok) clientes.unshift({ id: uid('c'), nombre: r.cliente, tel: r.tel || '', autos: [{ id: uid('v'), modelo: r.modelo, patente: pNorm, hist: [h] }] });
+            return { ...p, clientes, recepciones: p.recepciones.filter((x) => x.id !== r.id) };
+          });
+          toast(`Cobro registrado (${pago}).`);
+        };
+
+        const exportBackup = () => {
+          const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a'); a.href = url; a.download = `flame-backup-${hoyStr()}.json`; a.click();
+          URL.revokeObjectURL(url);
+          toast('Copia de seguridad descargada.');
+        };
+
+        const importBackup = (e) => {
+          const file = e.target.files?.[0]; if (!file) return;
+          const reader = new FileReader();
+          reader.onload = () => {
+            try {
+              const parsed = JSON.parse(reader.result);
+              if (parsed && Array.isArray(parsed.clientes)) { setData(parsed); setSysM(false); toast('Copia restaurada.'); }
+              else toast('Archivo inválido.', 'error');
+            } catch { toast('Error leyendo archivo.', 'error'); }
+          };
+          reader.readAsText(file);
+        };
+
+        return (
+          <div className="min-h-screen bg-[#121212] text-zinc-100 flex flex-col lg:flex-row">
+            <aside className="no-print hidden lg:flex lg:w-64 lg:flex-col lg:fixed lg:inset-y-0 bg-[#18181b] border-r border-zinc-800">
+              <div className="p-5 border-b border-zinc-800 flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-[#E63946] flex items-center justify-center"><Icon name="flame" className="w-6 h-6 text-white" /></div>
+                <div><h1 className="font-extrabold text-white">{WORKSHOP.nombre}</h1><p className="text-[11px] text-zinc-400">Tel: {WORKSHOP.tel}</p></div>
+              </div>
+              <nav className="flex-1 p-4 space-y-1">{NAV.map((n) => <button key={n.id} onClick={() => setTab(n.id)} className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold ${tab === n.id ? 'bg-[#E63946] text-white' : 'text-zinc-400 hover:bg-[#1E1E1E]'}`}><Icon name={n.icon} className="w-5 h-5" /> {n.lbl}</button>)}</nav>
+              <div className="p-4 border-t border-zinc-800"><button onClick={() => setSysM(true)} className="w-full py-2.5 rounded-xl bg-zinc-800 text-xs font-semibold text-zinc-200">Copia de Seguridad / Reiniciar</button></div>
+            </aside>
+
+            <header className="no-print lg:hidden sticky top-0 z-30 bg-[#18181b]/95 backdrop-blur border-b border-zinc-800 px-4 py-3 flex items-center justify-between">
+              <div className="flex items-center gap-2.5"><div className="w-8 h-8 rounded-lg bg-[#E63946] flex items-center justify-center"><Icon name="flame" className="w-5 h-5 text-white" /></div><div><span className="font-extrabold text-sm block">{WORKSHOP.nombre}</span><span className="text-[10px] text-zinc-400">{WORKSHOP.tel}</span></div></div>
+              <button onClick={() => setMenu(!menu)} className="p-2 rounded-xl bg-[#1E1E1E] border border-zinc-800"><Icon name={menu ? 'x' : 'menu'} className="w-5 h-5" /></button>
+            </header>
+
+            {menu && (
+              <div className="no-print lg:hidden fixed inset-0 z-40 bg-black/75">
+                <div className="bg-[#18181b] w-64 h-full p-4 flex flex-col justify-between">
+                  <div className="space-y-2">{NAV.map((n) => <button key={n.id} onClick={() => { setTab(n.id); setMenu(false); }} className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold ${tab === n.id ? 'bg-[#E63946] text-white' : 'text-zinc-300'}`}><Icon name={n.icon} className="w-5 h-5" /> {n.lbl}</button>)}</div>
+                  <button onClick={() => { setMenu(false); setSysM(true); }} className="w-full py-2.5 rounded-xl bg-zinc-800 text-xs font-semibold">Copia / Limpiar Datos</button>
+                </div>
+              </div>
+            )}
+
+            <main className="flex-1 lg:pl-64 pb-24 lg:pb-8">
+              <div className="max-w-7xl mx-auto p-4 sm:p-6 lg:p-8">
+                {tab === 'dashboard' && <Dashboard data={data} onNav={setTab} />}
+                {tab === 'turnos' && <Turnos turnos={data.turnos} setTurnos={upd('turnos')} servicios={data.servicios} onIngresar={ingresar} toast={toast} />}
+                {tab === 'recepcion' && <Recepcion recepciones={data.recepciones} setRecepciones={upd('recepciones')} servicios={data.servicios} onFinalizar={finalizar} toast={toast} />}
+                {tab === 'presupuestos' && <Presupuestos servicios={data.servicios} setServicios={upd('servicios')} clientes={data.clientes} presupuestos={data.presupuestos} setPresupuestos={upd('presupuestos')} toast={toast} />}
+                {tab === 'clientes' && <Clientes clientes={data.clientes} setClientes={upd('clientes')} toast={toast} />}
+                {tab === 'stock' && <Stock stock={data.stock} setStock={upd('stock')} toast={toast} />}
+              </div>
+            </main>
+
+            <nav className="no-print lg:hidden fixed bottom-0 inset-x-0 z-30 bg-[#18181b]/95 backdrop-blur border-t border-zinc-800 flex justify-around py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
+              {NAV.slice(0, 5).map((n) => <button key={n.id} onClick={() => setTab(n.id)} className={`flex flex-col items-center gap-0.5 text-[10px] font-semibold ${tab === n.id ? 'text-[#E63946]' : 'text-zinc-400'}`}><Icon name={n.icon} className="w-5 h-5" /> {n.lbl}</button>)}
+            </nav>
+
+            {sysM && (
+              <div className="no-print fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
+                <div className="bg-[#1E1E1E] border border-zinc-800 rounded-2xl w-full max-w-md p-6 space-y-4">
+                  <div className="flex justify-between items-center"><h2 className="text-lg font-bold text-white">Copia de Seguridad y Datos</h2><button onClick={() => setSysM(false)}><Icon name="x" className="w-5 h-5 text-zinc-400" /></button></div>
+                  <div className="bg-[#121212] border border-zinc-800 rounded-xl p-3.5 space-y-2.5">
+                    <p className="text-xs text-zinc-300">Guardá tus clientes y cobros en un archivo para no perderlos si cambiás de teléfono.</p>
+                    <div className="flex flex-wrap gap-2">
+                      <button onClick={exportBackup} className="px-3.5 py-2 rounded-xl bg-[#00B4D8] text-black text-xs font-bold">Descargar Copia</button>
+                      <label className="px-3.5 py-2 rounded-xl bg-zinc-800 text-zinc-200 text-xs font-semibold cursor-pointer">Restaurar Copia<input type="file" accept=".json" onChange={importBackup} className="hidden" /></label>
+                    </div>
+                  </div>
+                  <div className="border-t border-zinc-800 pt-3 space-y-3">
+                    <label className="flex items-center gap-2 text-xs text-zinc-200"><input type="checkbox" checked={keepSrv} onChange={(e) => setKeepSrv(e.target.checked)} className="accent-[#00B4D8]" /> Conservar catálogo de servicios al reiniciar</label>
+                    <div className="flex flex-wrap justify-between gap-2">
+                      <button onClick={() => { setData(seed()); setSysM(false); toast('Demo restaurada.'); }} className="px-3 py-2 rounded-xl bg-zinc-800 text-xs font-semibold">Cargar Ejemplo</button>
+                      <button onClick={() => { setData((p) => ({ servicios: keepSrv ? p.servicios : [], clientes: [], turnos: [], recepciones: [], presupuestos: [], stock: [] })); setSysM(false); toast('Base en cero.'); }} className="px-4 py-2 rounded-xl bg-[#E63946] text-white text-xs font-semibold">Empezar de Cero</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {toastMsg && <div className={`no-print fixed bottom-24 lg:bottom-6 right-4 z-50 px-4 py-3 rounded-xl border text-sm font-semibold ${toastMsg.t === 'error' ? 'bg-[#E63946] text-white' : 'bg-[#1E1E1E] border-[#00B4D8] text-white'}`}>{toastMsg.m}</div>}
+          </div>
+        );
+      }
+
+      ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+    </script>
+  </body>
+</html>
